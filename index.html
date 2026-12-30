@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlphaGenome Track Scorer </title>
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --accent: #eff6ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    header .mode-badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #bfdbfe;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 20px;
+      padding: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px 0;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .toggle-btn {
+      padding: 9px 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .toggle-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .dataset-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .dataset-list label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .upload-box {
+      border-top: 1px dashed var(--border);
+      padding-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .upload-box input[type="file"] {
+      margin-top: 6px;
+      width: 100%;
+      font-size: 12px;
+    }
+
+    .tissue-actions {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .small-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: #f1f5f9;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .small-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .organ-svg-wrap {
+      display: flex;
+      justify-content: center;
+      margin: 8px 0;
+    }
+
+    .organ-shape {
+      fill: #cbd5e1;
+      stroke: #475569;
+      stroke-width: 1.5;
+      cursor: pointer;
+      transition: fill 0.15s ease;
+    }
+
+    .organ-shape:hover {
+      fill: #93c5fd;
+    }
+
+    .organ-shape.selected {
+      fill: #ef4444;
+    }
+
+    .tissue-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .tissue-grid label {
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .main-area {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .control-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+    }
+
+    .control-item select {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      font-size: 13px;
+    }
+
+    .tools-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .tools-bar span {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .tool-btn {
+      padding: 6px 11px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .tool-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .status-banner {
+      background: var(--accent);
+      border-left: 4px solid var(--primary);
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: #1e3a8a;
+      margin-bottom: 8px;
+    }
+
+    .sub-caption {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    /* Fixed Chart Containers to prevent vertical collision */
+    .chart-box {
+      position: relative;
+      display: block;
+      width: 100%;
+      min-height: 560px;
+      margin-bottom: 32px;
+      padding: 12px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      clear: both;
+    }
+
+    .chart-box.secondary {
+      min-height: 400px;
+      margin-bottom: 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AlphaGenome Track Scorer </h1>
+    <span class="mode-badge" id="mode-indicator">Mode: AlphaGenome v2 (AG2)</span>
+  </header>
+
+  <div class="layout">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="panel">
+        <h2>1. AlphaGenome Version &amp; Data</h2>
+        <div class="btn-group">
+          <button class="toggle-btn" id="btn-ag1" onclick="setMode('AG1')">AlphaGenome v1 (AG1)</button>
+          <button class="toggle-btn active" id="btn-ag2" onclick="setMode('AG2')">AlphaGenome v2 (AG2)</button>
+        </div>
+
+        <div class="dataset-list" id="dataset-options"></div>
+
+        <div class="upload-box">
+          <label for="file-upload" id="upload-label">Or Upload AG2 Output (.csv, .tsv, .xlsx, .csv.gz):</label>
+          <input type="file" id="file-upload" accept=".csv,.tsv,.xlsx,.gz" onchange="handleFileUpload(event)" />
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>2. Choose Species</h2>
+        <div class="btn-group">
+          <button class="toggle-btn active" id="btn-mouse" onclick="setSpecies('mouse')">Mice (Mus musculus)</button>
+          <button class="toggle-btn" id="btn-human" onclick="setSpecies('human')">Human (Homo sapiens)</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>3. Select Tissues</h2>
+        <div class="tissue-actions">
+          <button class="small-btn" onclick="selectAllTissues()">Select All</button>
+          <button class="small-btn" onclick="clearTissues()">Clear</button>
+        </div>
+
+        <div class="organ-svg-wrap">
+          <svg width="160" height="220" viewBox="0 0 160 220">
+            <!-- Body outline -->
+            <ellipse cx="80" cy="115" rx="44" ry="78" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2" />
+            <circle cx="80" cy="35" r="24" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2" />
+            <!-- Brain -->
+            <ellipse id="svg-brain" class="organ-shape" cx="80" cy="32" rx="14" ry="10" onclick="toggleTissue('brain')" />
+            <!-- Lungs -->
+            <ellipse id="svg-lung" class="organ-shape" cx="66" cy="75" rx="10" ry="14" onclick="toggleTissue('lung')" />
+            <ellipse id="svg-lung-r" class="organ-shape" cx="94" cy="75" rx="10" ry="14" onclick="toggleTissue('lung')" />
+            <!-- Heart -->
+            <circle id="svg-heart" class="organ-shape" cx="80" cy="76" r="8" onclick="toggleTissue('heart')" />
+            <!-- Liver -->
+            <ellipse id="svg-liver" class="organ-shape selected" cx="80" cy="103" rx="24" ry="9" onclick="toggleTissue('liver')" />
+            <!-- Pancreas -->
+            <rect id="svg-pancreas" class="organ-shape" x="65" y="116" width="30" height="6" rx="3" onclick="toggleTissue('pancreas')" />
+            <!-- Spleen -->
+            <ellipse id="svg-spleen" class="organ-shape" cx="55" cy="128" rx="6" ry="11" onclick="toggleTissue('spleen')" />
+            <!-- Kidney -->
+            <ellipse id="svg-kidney" class="organ-shape" cx="103" cy="130" rx="7" ry="11" onclick="toggleTissue('kidney')" />
+            <!-- Testis / Reproductive -->
+            <circle id="svg-testis" class="organ-shape selected" cx="70" cy="162" r="9" onclick="toggleTissue('testis')" />
+            <circle id="svg-testis-r" class="organ-shape selected" cx="90" cy="162" r="9" onclick="toggleTissue('testis')" />
+          </svg>
+        </div>
+
+        <div class="tissue-grid" id="tissue-checkboxes">
+          <label><input type="checkbox" value="brain" onchange="onTissueChange()" /> Brain</label>
+          <label><input type="checkbox" value="heart" onchange="onTissueChange()" /> Heart</label>
+          <label><input type="checkbox" value="lung" onchange="onTissueChange()" /> Lung</label>
+          <label><input type="checkbox" value="liver" checked onchange="onTissueChange()" /> Liver</label>
+          <label><input type="checkbox" value="pancreas" onchange="onTissueChange()" /> Pancreas</label>
+          <label><input type="checkbox" value="spleen" onchange="onTissueChange()" /> Spleen</label>
+          <label><input type="checkbox" value="kidney" onchange="onTissueChange()" /> Kidney</label>
+          <label><input type="checkbox" value="testis" checked onchange="onTissueChange()" /> Testis / Repro</label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Chart Area -->
+    <main class="main-area">
+      <div class="panel">
+        <h2>4. Track Scores for Selected Tissues</h2>
+
+        <div class="controls-bar">
+          <div class="control-item">
+            <label for="view-select"><strong>View:</strong></label>
+            <select id="view-select" onchange="renderDashboard()">
+              <option value="bar" selected>Grouped Bar Chart</option>
+              <option value="heatmap">Tissue × SNP Heatmap</option>
+            </select>
+          </div>
+
+          <div class="control-item">
+            <label for="strain-filter"><strong>Strain:</strong></label>
+            <select id="strain-filter" onchange="renderDashboard()">
+              <option value="ALL">All Strains</option>
+            </select>
+          </div>
+
+          <div class="control-item">
+            <label for="assay-filter"><strong>Assay:</strong></label>
+            <select id="assay-filter" onchange="renderDashboard()">
+              <option value="ALL">All Assays</option>
+              <option value="ATAC">ATAC-seq</option>
+              <option value="DNase">DNase-seq</option>
+              <option value="RNA">RNA-seq</option>
+              <option value="ChIP">ChIP-seq</option>
+              <option value="CAGE">hCAGE / LQhCAGE</option>
+            </select>
+          </div>
+
+          <div class="control-item">
+            <label for="limit-select"><strong>Show:</strong></label>
+            <select id="limit-select" onchange="renderDashboard()">
+              <option value="15" selected>Top 15 Variants</option>
+              <option value="30">Top 30 Variants</option>
+              <option value="50">Top 50 Variants</option>
+              <option value="9999">All Variants</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="tools-bar">
+          <span>Graph Tools:</span>
+          <button class="tool-btn active" id="tool-zoom" onclick="setDragMode('zoom', this)">Box Zoom</button>
+          <button class="tool-btn" id="tool-pan" onclick="setDragMode('pan', this)">Pan / Drag</button>
+          <button class="tool-btn" onclick="zoomPlot(1.25)">Zoom In (+)</button>
+          <button class="tool-btn" onclick="zoomPlot(0.8)">Zoom Out (-)</button>
+          <button class="tool-btn" onclick="resetPlot()">Reset View</button>
+          <button class="tool-btn" onclick="downloadPlot()">Download PNG</button>
+        </div>
+
+        <div class="status-banner" id="status-banner">Loading dataset...</div>
+        <div class="sub-caption" id="sub-caption"></div>
+
+        <!-- Primary Chart Container -->
+        <div id="main-chart" class="chart-box"></div>
+
+        <!-- Secondary Summary Chart Container (Top Track Peak Scores) -->
+        <div id="secondary-chart" class="chart-box secondary"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let currentMode = "AG2";
+    let currentSpecies = "mouse";
+    let currentDatasetId = "ag2_all_mlh3";
+    let currentData = { rows: [], track_cols: [], total_available_tracks: 0 };
+
+    const TISSUE_SYNONYMS = {
+      brain: ["brain", "cortex", "hippocampus", "cerebellum", "neuron", "neural", "forebrain", "midbrain", "hindbrain", "astrocyte"],
+      heart: ["heart", "cardiac", "cardiomyocyte", "ventricle", "atrium", "aorta"],
+      lung: ["lung", "pulmonary", "bronch", "alveol", "trachea"],
+      liver: ["liver", "hepat", "bile"],
+      pancreas: ["pancrea", "islet", "beta_cell", "acinar"],
+      spleen: ["spleen", "splen", "lymph", "thymus", "bone_marrow"],
+      kidney: ["kidney", "renal", "nephr", "glomerul"],
+      testis: ["testis", "testes", "testicular", "sperm", "germ", "gonad", "ovary", "ovarian", "oviduct", "epididymis", "uterus", "placenta", "mammary", "prostate", "reproductive"]
+    };
+
+    const DATASETS_BY_MODE = {
+      AG1: [
+        { id: "mouse_mlh3", label: "AG1 Mouse <i>Mlh3</i>" },
+        { id: "mouse_rnf212", label: "AG1 Mouse <i>Rnf212</i>" },
+        { id: "human_variants", label: "AG1 Human BRCA1 / TP53" }
+      ],
+      AG2: [
+        { id: "ag2_mouse_mlh3", label: "AG2 Mouse <i>Mlh3</i> (Reproductive)" },
+        { id: "ag2_mouse_rnf212", label: "AG2 Mouse <i>Rnf212</i> (Reproductive)" },
+        { id: "ag2_all_mlh3", label: "AG2 Mouse <i>Mlh3</i> (All Tracks — 196k)" },
+        { id: "ag2_all_rnf212", label: "AG2 Mouse <i>Rnf212</i> (All Tracks — 209k)" }
+      ]
+    };
+
+    function getSelectedTissues() {
+      return Array.from(document.querySelectorAll("#tissue-checkboxes input:checked")).map(cb => cb.value);
+    }
+
+    function syncOrganSVG() {
+      const selected = new Set(getSelectedTissues());
+      document.querySelectorAll("#tissue-checkboxes input").forEach(cb => {
+        const organ = cb.value;
+        const el1 = document.getElementById(`svg-${organ}`);
+        const el2 = document.getElementById(`svg-${organ}-r`);
+        if (el1) el1.classList.toggle("selected", selected.has(organ));
+        if (el2) el2.classList.toggle("selected", selected.has(organ));
+      });
+    }
+
+    function toggleTissue(organ) {
+      const cb = document.querySelector(`#tissue-checkboxes input[value="${organ}"]`);
+      if (cb) {
+        cb.checked = !cb.checked;
+        onTissueChange();
+      }
+    }
+
+    function selectAllTissues() {
+      document.querySelectorAll("#tissue-checkboxes input").forEach(cb => (cb.checked = true));
+      onTissueChange();
+    }
+
+    function clearTissues() {
+      document.querySelectorAll("#tissue-checkboxes input").forEach(cb => (cb.checked = false));
+      onTissueChange();
+    }
+
+    function onTissueChange() {
+      syncOrganSVG();
+      if (currentDatasetId.startsWith("ag2_all_")) {
+        loadDataset(currentDatasetId);
+      } else {
+        renderDashboard();
+      }
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById("btn-ag1").classList.toggle("active", mode === "AG1");
+      document.getElementById("btn-ag2").classList.toggle("active", mode === "AG2");
+      document.getElementById("mode-indicator").textContent =
+        mode === "AG2" ? "Mode: AlphaGenome v2 (AG2)" : "Mode: AlphaGenome v1 (AG1)";
+      document.getElementById("upload-label").textContent =
+        `Or Upload ${mode} Output (.csv, .tsv, .xlsx, .csv.gz):`;
+
+      renderDatasetCheckboxes();
+      const firstId = DATASETS_BY_MODE[mode][mode === "AG2" ? 2 : 0].id;
+      selectDatasetCheckbox(firstId);
+      loadDataset(firstId);
+    }
+
+    function setSpecies(species) {
+      currentSpecies = species;
+      document.getElementById("btn-mouse").classList.toggle("active", species === "mouse");
+      document.getElementById("btn-human").classList.toggle("active", species === "human");
+    }
+
+    function renderDatasetCheckboxes() {
+      const container = document.getElementById("dataset-options");
+      container.innerHTML = "";
+      DATASETS_BY_MODE[currentMode].forEach(ds => {
+        const label = document.createElement("label");
+        label.innerHTML = `<input type="checkbox" class="ds-cb" value="${ds.id}" onchange="onDatasetSelect('${ds.id}')"> <span>${ds.label}</span>`;
+        container.appendChild(label);
+      });
+    }
+
+    function selectDatasetCheckbox(id) {
+      document.querySelectorAll(".ds-cb").forEach(cb => {
+        cb.checked = cb.value === id;
+      });
+    }
+
+    function onDatasetSelect(id) {
+      selectDatasetCheckbox(id);
+      loadDataset(id);
+    }
+
+    async function loadDataset(datasetId) {
+      currentDatasetId = datasetId;
+      const tissuesParam = getSelectedTissues().join(",") || "liver,testis";
+      document.getElementById("status-banner").textContent = `[${currentMode}] Loading ${datasetId}...`;
+
+      try {
+        const res = await fetch(`/api/example/${datasetId}?tissues=${encodeURIComponent(tissuesParam)}&max_tracks=60`);
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        currentData = await res.json();
+        populateStrainDropdown();
+        renderDashboard();
+      } catch (err) {
+        document.getElementById("status-banner").textContent = `Error loading dataset: ${err.message}`;
+      }
+    }
+
+    async function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append("file", file);
+      document.getElementById("status-banner").textContent = `[${currentMode}] Uploading ${file.name}...`;
+
+      try {
+        const res = await fetch("/api/upload", { method: "POST", body: formData });
+        if (!res.ok) throw new Error(`Upload failed (${res.status})`);
+        currentData = await res.json();
+        populateStrainDropdown();
+        renderDashboard();
+      } catch (err) {
+        document.getElementById("status-banner").textContent = `Upload error: ${err.message}`;
+      }
+    }
+
+    function populateStrainDropdown() {
+      const select = document.getElementById("strain-filter");
+      const rawStrains = currentData.rows.flatMap(r =>
+        r.Strain
+          ? [r.Strain]
+          : r.Full_Strain_List
+          ? String(r.Full_Strain_List).split(";")
+          : []
+      );
+      const uniqueStrains = [...new Set(rawStrains.map(s => s.trim()).filter(Boolean))].sort();
+
+      select.innerHTML = `<option value="ALL">All Strains (${uniqueStrains.length})</option>`;
+      uniqueStrains.forEach(s => {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        select.appendChild(opt);
+      });
+    }
+
+    function filterTracks() {
+      const selectedTissues = getSelectedTissues();
+      const assay = document.getElementById("assay-filter").value.toLowerCase();
+      const keywords = selectedTissues.flatMap(t => TISSUE_SYNONYMS[t] || [t]);
+
+      return (currentData.track_cols || []).filter(col => {
+        const lc = col.toLowerCase();
+        const tissueMatch = keywords.length === 0 || keywords.some(kw => lc.includes(kw));
+        const assayMatch = assay === "all" || lc.includes(assay);
+        return tissueMatch && assayMatch;
+      });
+    }
+
+    function buildPlotlyLayout(titleText, yAxisLabel, trackCount, isHeatmap = false) {
+      const showLegend = !isHeatmap && trackCount <= 8;
+
+      return {
+        title: titleText
+          ? { text: titleText, font: { size: 14 }, x: 0.01, xanchor: "left" }
+          : undefined,
+        barmode: "group",
+        bargap: 0.22,
+        bargroupgap: 0.08,
+        height: isHeatmap ? 560 : showLegend ? 580 : 500,
+        margin: {
+          t: showLegend ? 95 : 48,
+          r: 24,
+          l: isHeatmap ? 210 : 65,
+          b: 140
+        },
+        xaxis: {
+          tickangle: -45,
+          automargin: true,
+          tickfont: { size: 11 }
+        },
+        yaxis: {
+          title: yAxisLabel,
+          automargin: true,
+          zeroline: true,
+          zerolinecolor: "#cbd5e1",
+          tickfont: { size: 11 }
+        },
+        showlegend: showLegend,
+        legend: {
+          orientation: "h",
+          x: 0,
+          xanchor: "left",
+          y: 1.02,
+          yanchor: "bottom",
+          font: { size: 11 }
+        },
+        hovermode: "closest"
+      };
+    }
+
+    function renderDashboard() {
+      const viewMode = document.getElementById("view-select").value;
+      const chosenStrain = document.getElementById("strain-filter").value;
+      const variantLimit = parseInt(document.getElementById("limit-select").value, 10);
+
+      const matchingTracks = filterTracks();
+      const plottedTracks = matchingTracks.slice(0, 15);
+
+      let rows =
+        chosenStrain === "ALL"
+          ? [...currentData.rows]
+          : currentData.rows.filter(
+              r =>
+                r.Strain === chosenStrain ||
+                (r.Full_Strain_List && String(r.Full_Strain_List).split(";").includes(chosenStrain))
+            );
+
+      // Rank variants by maximum absolute score across plotted tracks
+      rows.sort((a, b) => {
+        const maxA = Math.max(0, ...plottedTracks.map(t => Math.abs(Number(a[t]) || 0)));
+        const maxB = Math.max(0, ...plottedTracks.map(t => Math.abs(Number(b[t]) || 0)));
+        return maxB - maxA;
+      });
+
+      const visibleRows = rows.slice(0, variantLimit);
+      const totalMatched = currentData.total_available_tracks || matchingTracks.length;
+
+      document.getElementById("status-banner").textContent =
+        `[${currentMode}] Matched ${totalMatched.toLocaleString()} tracks for selected organs.`;
+      document.getElementById("sub-caption").textContent =
+        `[${currentMode}] Showing ${visibleRows.length} of ${rows.length} variants | Plotting ${plottedTracks.length} of ${totalMatched.toLocaleString()} matching tracks` +
+        (plottedTracks.length > 8 && viewMode === "bar" ? " (Hover bars to inspect full UBERON track names)" : "");
+
+      const xLabels = visibleRows.map(
+        r => `${r.SNP_ID} (${r.Strain || (r.Strain_Count ? r.Strain_Count + " strains" : r.Alt || "")})`
+      );
+
+      if (viewMode === "heatmap") {
+        const zMatrix = plottedTracks.map(track =>
+          visibleRows.map(r => Number(r[track]) || 0)
+        );
+        const trace = {
+          type: "heatmap",
+          x: xLabels,
+          y: plottedTracks.map(t => t.replace(/_scorer$/, "")),
+          z: zMatrix,
+          colorscale: "RdBu",
+          reversescale: true,
+          hovertemplate: "<b>%{y}</b><br>Variant: %{x}<br>Score: %{z:.4f}<extra></extra>"
+        };
+        const layout = buildPlotlyLayout("", "", plottedTracks.length, true);
+        Plotly.newPlot("main-chart", [trace], layout, { responsive: true }).then(() => {
+          Plotly.Plots.resize("main-chart");
+        });
+      } else {
+        const traces = plottedTracks.map(track => ({
+          type: "bar",
+          name: track.replace(/_scorer$/, ""),
+          x: xLabels,
+          y: visibleRows.map(r => Number(r[track]) || 0),
+          hovertemplate: `<b>${track.replace(/_scorer$/, "")}</b><br>Variant: %{x}<br>Score: %{y:.4f}<extra></extra>`
+        }));
+        const layout = buildPlotlyLayout(
+          "",
+          currentMode === "AG2" ? "AG2 Track Score" : "AG1 Track Score",
+          plottedTracks.length,
+          false
+        );
+        Plotly.newPlot("main-chart", traces, layout, { responsive: true }).then(() => {
+          Plotly.Plots.resize("main-chart");
+        });
+      }
+
+      renderSecondaryChart(visibleRows, plottedTracks);
+    }
+
+    function renderSecondaryChart(visibleRows, plottedTracks) {
+      const peakPerTrack = plottedTracks.map(track => {
+        const maxVal = Math.max(0, ...visibleRows.map(r => Math.abs(Number(r[track]) || 0)));
+        return { track: track.replace(/_scorer$/, ""), maxVal };
+      });
+      peakPerTrack.sort((a, b) => b.maxVal - a.maxVal);
+
+      const secTrace = {
+        type: "bar",
+        x: peakPerTrack.map(d => d.track),
+        y: peakPerTrack.map(d => d.maxVal),
+        marker: { color: "#2563eb" },
+        hovertemplate: "<b>%{x}</b><br>Peak |Score|: %{y:.4f}<extra></extra>"
+      };
+
+      const secLayout = {
+        title: { text: "Peak Absolute Track Score Across Visible Variants", font: { size: 13 }, x: 0.01 },
+        height: 400,
+        margin: { t: 45, r: 24, l: 65, b: 150 },
+        xaxis: { tickangle: -40, automargin: true, tickfont: { size: 10 } },
+        yaxis: { title: "Max |Score|", automargin: true },
+        showlegend: false
+      };
+
+      Plotly.newPlot("secondary-chart", [secTrace], secLayout, { responsive: true }).then(() => {
+        Plotly.Plots.resize("secondary-chart");
+      });
+    }
+
+    function setDragMode(mode, btn) {
+      document.querySelectorAll(".tools-bar .tool-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      Plotly.relayout("main-chart", { dragmode: mode });
+    }
+
+    function zoomPlot(factor) {
+      const gd = document.getElementById("main-chart");
+      if (!gd || !gd._fullLayout) return;
+      const xr = gd._fullLayout.xaxis.range;
+      const mid = (xr[0] + xr[1]) / 2;
+      const half = ((xr[1] - xr[0]) / 2) / factor;
+      Plotly.relayout("main-chart", { "xaxis.range": [mid - half, mid + half] });
+    }
+
+    function resetPlot() {
+      Plotly.relayout("main-chart", { "xaxis.autorange": true, "yaxis.autorange": true });
+    }
+
+    function downloadPlot() {
+      Plotly.downloadImage("main-chart", {
+        format: "png",
+        width: 1400,
+        height: 750,
+        filename: `alphagenome_${currentMode.toLowerCase()}_${currentDatasetId}`
+      });
+    }
+
+    // Initial boot
+    window.addEventListener("DOMContentLoaded", () => {
+      syncOrganSVG();
+      setMode("AG2");
+    });
+  </script>
+</body>
+</html>
